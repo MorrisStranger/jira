@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Jira</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --nav-w: 240px;
+  --bg: #f4f5f7;
+  --surface: #fff;
+  --border: #dfe1e6;
+  --text: #172b4d;
+  --muted: #6b778c;
+  --accent: #0052cc;
+  --accent-h: #0065ff;
+  --danger: #de350b;
+  --radius: 3px;
+  --col-w: 270px;
+  --p-critical: #ff5630;
+  --p-high: #ff8b00;
+  --p-medium: #0065ff;
+  --p-low: #36b37e;
+  --p-none: #97a0af;
+}
+
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+       font-size: 14px; color: var(--text); background: var(--bg);
+       display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+/* ── Global nav (top) ── */
+.global-nav {
+  height: 56px; background: #0747a6; color: #fff;
+  display: flex; align-items: center; padding: 0 12px; gap: 8px;
+  flex-shrink: 0; z-index: 20;
+}
+.gn-logo { font-weight: 800; font-size: 16px; letter-spacing: -.5px; color: #fff;
+           margin-right: 8px; display: flex; align-items: center; gap: 6px; }
+.gn-logo svg { fill: #fff; }
+.gn-link { font-size: 13px; color: rgba(255,255,255,.85); cursor: pointer; padding: 4px 8px;
+           border-radius: var(--radius); }
+.gn-link:hover { background: rgba(255,255,255,.15); }
+.gn-link.active { color: #fff; font-weight: 600; }
+.gn-spacer { flex: 1; }
+.gn-avatar { width: 28px; height: 28px; border-radius: 50%; background: #ffc400;
+             color: #172b4d; font-size: 12px; font-weight: 700;
+             display: flex; align-items: center; justify-content: center; cursor: pointer; }
+
+/* ── App shell ── */
+.app-shell { display: flex; flex: 1; overflow: hidden; }
+
+/* ── Sidebar ── */
+.sidebar {
+  width: var(--nav-w); background: var(--surface); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; flex-shrink: 0; overflow-y: auto;
+}
+.sb-project { padding: 12px 16px 8px; border-bottom: 1px solid var(--border); }
+.sb-project-icon { width: 24px; height: 24px; background: #36b37e; border-radius: 2px;
+                   display: inline-flex; align-items: center; justify-content: center;
+                   color: #fff; font-size: 11px; font-weight: 700; margin-right: 8px; }
+.sb-project-name { font-size: 13px; font-weight: 700; }
+.sb-project-type { font-size: 11px; color: var(--muted); }
+.sb-nav { padding: 8px 0; }
+.sb-item { display: flex; align-items: center; gap: 10px; padding: 7px 16px;
+           font-size: 13px; cursor: pointer; color: var(--text); border-radius: 0;
+           transition: background .1s; }
+.sb-item:hover { background: #f4f5f7; }
+.sb-item.active { background: #e9f0ff; color: var(--accent); font-weight: 600; }
+.sb-item .ico { width: 18px; text-align: center; font-size: 14px; }
+.sb-divider { height: 1px; background: var(--border); margin: 8px 16px; }
+.sb-section { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase;
+              letter-spacing: .6px; padding: 8px 16px 4px; }
+
+/* ── Main content ── */
+.main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+/* ── Page header ── */
+.page-header {
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  padding: 0 20px; flex-shrink: 0;
+}
+.page-tabs { display: flex; gap: 0; }
+.tab { padding: 12px 16px; font-size: 14px; font-weight: 500; color: var(--muted);
+       cursor: pointer; border-bottom: 2px solid transparent; transition: color .15s; }
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* ── Board toolbar ── */
+.board-toolbar {
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  padding: 8px 20px; display: flex; align-items: center; gap: 8px;
+  flex-shrink: 0; flex-wrap: wrap;
+}
+.sprint-info { font-size: 13px; color: var(--muted); }
+.sprint-name { font-weight: 600; color: var(--text); }
+.qf-group { display: flex; gap: 4px; flex-wrap: wrap; }
+.qf-btn { height: 28px; padding: 0 10px; border-radius: var(--radius); border: 1px solid var(--border);
+           font-size: 12px; font-weight: 500; cursor: pointer; background: var(--surface);
+           color: var(--text); transition: background .1s; }
+.qf-btn:hover { background: #ebecf0; }
+.qf-btn.active { background: #deebff; border-color: var(--accent); color: var(--accent); }
+.toolbar-sep { width: 1px; height: 20px; background: var(--border); }
+#jql-input { height: 28px; border: 1px solid var(--border); border-radius: var(--radius);
+             padding: 0 8px; font-size: 13px; font-family: "Courier New", monospace;
+             outline: none; width: 260px; transition: border .15s; }
+#jql-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(0,82,204,.15); }
+#jql-input.error { border-color: var(--danger); }
+.jql-clear { background: none; border: none; cursor: pointer; color: var(--muted);
+             font-size: 14px; padding: 0 4px; }
+.sw-select { height: 28px; border: 1px solid var(--border); border-radius: var(--radius);
+             font-size: 12px; padding: 0 6px; outline: none; color: var(--text);
+             background: var(--surface); }
+.btn { height: 32px; padding: 0 12px; border-radius: var(--radius); border: none;
+       cursor: pointer; font-size: 13px; font-weight: 500; display: inline-flex;
+       align-items: center; gap: 5px; transition: background .15s; white-space: nowrap; }
+.btn-sm { height: 26px; padding: 0 8px; font-size: 12px; }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-h); }
+.btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
+.btn-ghost:hover { background: #ebecf0; }
+.btn-success { background: #36b37e; color: #fff; }
+.btn-success:hover { background: #00875a; }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { background: #bf2600; }
+.spacer { flex: 1; }
+
+/* ── Board ── */
+#board-view { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+.board-scroll { flex: 1; overflow-x: auto; overflow-y: hidden; padding: 16px 20px 0;
+                display: flex; gap: 16px; }
+.column { flex-shrink: 0; width: var(--col-w); display: flex; flex-direction: column;
+          max-height: 100%; }
+.col-header { padding: 0 4px 8px; font-size: 11px; font-weight: 700;
+              text-transform: uppercase; letter-spacing: .7px; color: var(--muted);
+              display: flex; align-items: center; gap: 6px; }
+.col-header .cnt { background: #ebecf0; border-radius: 10px; padding: 1px 7px;
+                   font-size: 11px; font-weight: 700; }
+.col-body { flex: 1; overflow-y: auto; padding-bottom: 16px;
+            scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.col-body::-webkit-scrollbar { width: 4px; }
+.col-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+/* swimlane */
+.sw-lane { margin-bottom: 2px; }
+.sw-lane-header { display: flex; align-items: center; gap: 6px; padding: 4px 4px 3px;
+                  font-size: 11px; font-weight: 700; color: var(--muted);
+                  text-transform: uppercase; letter-spacing: .5px;
+                  cursor: pointer; user-select: none; border-radius: var(--radius); }
+.sw-lane-header:hover { background: #ebecf0; }
+.sw-lane-header .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.sw-lane-header .sw-cnt { margin-left: auto; }
+.sw-lane-header .caret { font-size: 9px; }
+.lane-drop { min-height: 8px; display: flex; flex-direction: column; gap: 6px; padding: 2px 0; }
+.lane-drop.drag-over { background: rgba(0,82,204,.06); border-radius: var(--radius);
+                        outline: 2px dashed var(--accent); outline-offset: -2px; }
+.lane-drop.collapsed { display: none; }
+
+/* card */
+.card { background: var(--surface); border-radius: var(--radius);
+        box-shadow: 0 1px 2px rgba(0,0,0,.1); padding: 10px 10px 8px;
+        cursor: grab; position: relative; user-select: none;
+        border-left: 3px solid transparent; transition: box-shadow .12s; }
+.card:hover { box-shadow: 0 3px 8px rgba(0,0,0,.14); }
+.card.dragging { opacity: .35; }
+.card .card-key { font-size: 11px; color: var(--muted); margin-bottom: 3px; font-family: monospace; }
+.card .card-title { font-size: 13px; font-weight: 500; line-height: 1.4; margin-bottom: 7px; }
+.card .card-foot { display: flex; align-items: center; gap: 4px; }
+.type-ico { font-size: 12px; }
+.pri-ico { font-size: 12px; }
+.points-badge { font-size: 11px; background: #f4f5f7; border-radius: 3px;
+                padding: 1px 5px; color: var(--muted); font-weight: 600; }
+.assignee-ava { width: 20px; height: 20px; border-radius: 50%; background: #5243aa;
+                color: #fff; font-size: 10px; font-weight: 700;
+                display: flex; align-items: center; justify-content: center;
+                margin-left: auto; flex-shrink: 0; }
+.card.p-critical { border-left-color: var(--p-critical); }
+.card.p-high     { border-left-color: var(--p-high); }
+.card.p-medium   { border-left-color: var(--p-medium); }
+.card.p-low      { border-left-color: var(--p-low); }
+.card.p-none     { border-left-color: var(--border); }
+
+/* ── BACKLOG ── */
+#backlog-view { flex: 1; overflow: hidden; display: none; }
+.backlog-layout { display: flex; height: 100%; overflow: hidden; }
+.epic-panel { width: 200px; border-right: 1px solid var(--border); flex-shrink: 0;
+              display: flex; flex-direction: column; background: var(--surface); }
+.epic-panel-header { padding: 12px 12px 8px; font-size: 12px; font-weight: 700;
+                     color: var(--muted); text-transform: uppercase; letter-spacing: .5px;
+                     border-bottom: 1px solid var(--border); }
+.epic-list { flex: 1; overflow-y: auto; padding: 8px 0; }
+.epic-item { padding: 5px 12px; font-size: 13px; cursor: pointer; display: flex;
+             align-items: center; gap: 6px; }
+.epic-item:hover { background: #f4f5f7; }
+.epic-item.active { background: #deebff; color: var(--accent); font-weight: 600; }
+.epic-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+.backlog-main { flex: 1; overflow-y: auto; padding: 16px 20px; }
+.backlog-sprint { margin-bottom: 16px; background: var(--surface);
+                  border-radius: var(--radius); border: 1px solid var(--border); }
+.sprint-header { display: flex; align-items: center; gap: 8px; padding: 10px 14px;
+                 cursor: pointer; user-select: none; border-radius: var(--radius) var(--radius) 0 0; }
+.sprint-header:hover { background: #f4f5f7; }
+.sprint-header .s-name { font-size: 14px; font-weight: 600; }
+.sprint-header .s-dates { font-size: 12px; color: var(--muted); }
+.sprint-header .s-cnt { font-size: 12px; color: var(--muted); background: #f4f5f7;
+                         border-radius: 10px; padding: 1px 7px; }
+.sprint-header .caret { font-size: 11px; color: var(--muted); margin-left: auto; }
+.sprint-status { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 10px;
+                 text-transform: uppercase; letter-spacing: .4px; }
+.sprint-status.active { background: #e3fcef; color: #006644; }
+.sprint-status.planned { background: #f4f5f7; color: var(--muted); }
+.sprint-issues { border-top: 1px solid var(--border); }
+.sprint-issues.collapsed { display: none; }
+.bl-issue-row { display: flex; align-items: center; gap: 8px; padding: 7px 14px;
+                border-bottom: 1px solid #f4f5f7; cursor: pointer; transition: background .1s; }
+.bl-issue-row:last-child { border-bottom: none; }
+.bl-issue-row:hover { background: #f4f5f7; }
+.bl-issue-row .bi-key { font-size: 11px; color: var(--muted); font-family: monospace; min-width: 72px; }
+.bl-issue-row .bi-title { font-size: 13px; flex: 1; }
+.bl-issue-row .bi-status { font-size: 11px; color: var(--muted); min-width: 80px; text-align: right; }
+.bl-issue-row .bi-points { font-size: 11px; background: #f4f5f7; border-radius: 3px;
+                            padding: 1px 5px; min-width: 24px; text-align: center; }
+.sprint-footer { padding: 6px 14px; border-top: 1px solid var(--border); display: flex; gap: 8px;
+                 align-items: center; }
+.sprint-footer .s-actions { margin-left: auto; display: flex; gap: 6px; }
+.backlog-section { background: var(--surface); border-radius: var(--radius);
+                   border: 1px solid var(--border); }
+.backlog-section-header { display: flex; align-items: center; gap: 8px; padding: 10px 14px;
+                           font-size: 14px; font-weight: 600; }
+
+/* ── Issue detail panel ── */
+.detail-overlay { position: fixed; inset: 0; z-index: 80; pointer-events: none; }
+.detail-overlay.open { pointer-events: auto; }
+.detail-backdrop { position: absolute; inset: 0; background: rgba(9,30,66,.35);
+                   opacity: 0; transition: opacity .2s; }
+.detail-overlay.open .detail-backdrop { opacity: 1; }
+.detail-panel { position: absolute; right: 0; top: 0; bottom: 0; width: 500px;
+                background: var(--surface); display: flex; flex-direction: column;
+                box-shadow: -4px 0 20px rgba(0,0,0,.15);
+                transform: translateX(100%); transition: transform .2s ease; }
+.detail-overlay.open .detail-panel { transform: translateX(0); }
+.dp-header { padding: 12px 16px; border-bottom: 1px solid var(--border);
+             display: flex; align-items: center; gap: 8px; }
+.dp-header .dp-key { font-size: 12px; font-family: monospace; color: var(--muted); }
+.dp-body { flex: 1; overflow-y: auto; padding: 0; }
+.dp-title-area { padding: 16px 20px 12px; }
+.dp-title { font-size: 20px; font-weight: 600; line-height: 1.35; margin-bottom: 8px; }
+.dp-desc { font-size: 14px; color: var(--text); line-height: 1.65; white-space: pre-wrap;
+           background: #f4f5f7; border-radius: 3px; padding: 10px 12px; }
+.dp-fields { padding: 0 20px 16px; }
+.dp-field { display: flex; align-items: center; padding: 7px 0; border-bottom: 1px solid #f4f5f7; }
+.dp-field:last-child { border-bottom: none; }
+.dp-field .lbl { font-size: 12px; font-weight: 600; color: var(--muted);
+                  text-transform: uppercase; letter-spacing: .4px; width: 100px; flex-shrink: 0; }
+.dp-field .val { font-size: 13px; }
+.dp-footer { padding: 10px 16px; border-top: 1px solid var(--border); display: flex; gap: 8px; }
+
+/* ── Create/Edit Modal ── */
+.overlay { position: fixed; inset: 0; background: rgba(9,30,66,.45);
+           display: flex; align-items: center; justify-content: center;
+           z-index: 100; padding: 20px; }
+.overlay.hidden { display: none; }
+.modal { background: var(--surface); border-radius: 4px; width: 100%; max-width: 580px;
+         max-height: 90vh; overflow-y: auto; box-shadow: 0 8px 32px rgba(0,0,0,.25); }
+.modal-header { padding: 16px 20px 12px; display: flex; align-items: center; gap: 8px;
+                border-bottom: 1px solid var(--border); }
+.modal-header h2 { font-size: 16px; font-weight: 600; flex: 1; }
+.modal-close { background: none; border: none; font-size: 20px; cursor: pointer;
+               color: var(--muted); padding: 2px 4px; }
+.modal-close:hover { color: var(--text); }
+.modal-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+.modal-footer { padding: 12px 20px; border-top: 1px solid var(--border);
+                display: flex; justify-content: flex-end; gap: 8px; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { font-size: 11px; font-weight: 700; color: var(--muted);
+               text-transform: uppercase; letter-spacing: .4px; }
+.field input, .field textarea, .field select {
+  border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 10px;
+  font-size: 14px; color: var(--text); font-family: inherit; outline: none; transition: border .15s; }
+.field input:focus, .field textarea:focus, .field select:focus {
+  border-color: var(--accent); box-shadow: 0 0 0 2px rgba(0,82,204,.15); }
+.field textarea { resize: vertical; min-height: 80px; }
+.field-row { display: flex; gap: 12px; }
+.field-row .field { flex: 1; }
+
+/* Badges */
+.pri { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; display: inline-flex; align-items: center; gap: 4px; }
+.pri-critical { background: #ffebe6; color: #bf2600; }
+.pri-high     { background: #fff3eb; color: #974f0c; }
+.pri-medium   { background: #e6f0ff; color: #0747a6; }
+.pri-low      { background: #e3fcef; color: #006644; }
+.pri-none     { background: #f4f5f7; color: var(--muted); }
+.stat { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px;
+        text-transform: uppercase; letter-spacing: .5px; }
+.stat-backlog    { background: #f4f5f7; color: var(--muted); }
+.stat-todo       { background: #deebff; color: #0747a6; }
+.stat-inprogress { background: #fff3eb; color: #974f0c; }
+.stat-review     { background: #f3e6ff; color: #403294; }
+.stat-done       { background: #e3fcef; color: #006644; }
+.type-tag { font-size: 11px; padding: 2px 6px; border-radius: 3px; font-weight: 600; }
+.type-story   { background: #e3fcef; color: #006644; }
+.type-task    { background: #e6f0ff; color: #0747a6; }
+.type-bug     { background: #ffebe6; color: #bf2600; }
+.type-epic    { background: #f3e6ff; color: #403294; }
+.type-subtask { background: #f4f5f7; color: var(--muted); }
+
+/* Sprint modal */
+.sprint-modal { max-width: 400px; }
+
+/* Context menu */
+.ctx-menu { position: fixed; background: var(--surface); border: 1px solid var(--border);
+            border-radius: var(--radius); box-shadow: 0 4px 12px rgba(0,0,0,.15);
+            z-index: 200; min-width: 160px; padding: 4px 0; }
+.ctx-menu .ctx-item { padding: 7px 14px; font-size: 13px; cursor: pointer; }
+.ctx-menu .ctx-item:hover { background: #f4f5f7; }
+.ctx-menu .ctx-sep { height: 1px; background: var(--border); margin: 4px 0; }
+
+/* Toast */
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+         background: #172b4d; color: #fff; padding: 8px 18px; border-radius: 4px;
+         font-size: 13px; z-index: 300; opacity: 0; transition: opacity .2s;
+         pointer-events: none; }
+.toast.show { opacity: 1; }
+
+/* Jql error */
+.jql-err { font-size: 11px; color: var(--danger); padding: 0 4px; white-space: nowrap; }
+
+/* scrollbar reset for backlog main */
+.backlog-main::-webkit-scrollbar { width: 6px; }
+.backlog-main::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* ── Mobile hamburger button ── */
+.mob-menu-btn {
+  display: none;
+  background: none; border: none; cursor: pointer;
+  color: #fff; font-size: 22px; padding: 4px 6px;
+  line-height: 1; flex-shrink: 0;
+}
+
+/* Sidebar mobile overlay backdrop */
+.sidebar-backdrop {
+  display: none; position: fixed; inset: 0;
+  background: rgba(9,30,66,.45); z-index: 29;
+}
+.sidebar-backdrop.open { display: block; }
+
+/* ── Responsive breakpoints ── */
+@media (max-width: 768px) {
+  /* Show hamburger */
+  .mob-menu-btn { display: flex; align-items: center; }
+
+  /* Sidebar becomes an overlay drawer */
+  .sidebar {
+    position: fixed; left: 0; top: 56px; bottom: 0;
+    z-index: 30; transform: translateX(-100%);
+    transition: transform .22s ease;
+    box-shadow: 4px 0 20px rgba(0,0,0,.18);
+  }
+  .sidebar.mob-open { transform: translateX(0); }
+
+  /* Global nav: hide less important links */
+  .gn-link:not(.active) { display: none; }
+
+  /* Board toolbar: wrap and make it scrollable */
+  .board-toolbar {
+    padding: 6px 12px;
+    gap: 6px;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+  .sprint-info { white-space: nowrap; font-size: 12px; }
+  .toolbar-sep { display: none; }
+  .qf-group { gap: 4px; }
+  .qf-btn { font-size: 11px; white-space: nowrap; }
+  #jql-input { width: 160px; font-size: 12px; }
+  label[style*="display:flex"] { font-size: 11px; }
+
+  /* Board scroll: touch-friendly */
+  .board-scroll {
+    padding: 10px 12px 0;
+    -webkit-overflow-scrolling: touch;
+  }
+  .column { width: calc(100vw - 48px); max-width: var(--col-w); }
+
+  /* Detail panel: full-screen on mobile */
+  .detail-panel {
+    width: 100%;
+    left: 0;
+    top: 0;
+  }
+  .dp-title { font-size: 16px; }
+
+  /* Modal: full-width with room for keyboard */
+  .overlay { padding: 0; align-items: flex-end; }
+  .modal {
+    border-radius: 12px 12px 0 0;
+    max-height: 92vh;
+    max-width: 100%;
+  }
+  .modal-body { padding: 12px 16px; gap: 10px; }
+  .modal-footer { padding: 10px 16px; }
+
+  /* Stack field rows vertically */
+  .field-row { flex-direction: column; gap: 10px; }
+  .field-row .field[style*="max-width"] { max-width: 100% !important; }
+
+  /* Backlog: hide epic panel, go full-width */
+  .backlog-layout { flex-direction: column; }
+  .epic-panel {
+    width: 100%; max-height: 180px;
+    border-right: none; border-bottom: 1px solid var(--border);
+  }
+  .epic-list { flex-direction: row; display: flex; flex-wrap: wrap;
+               padding: 4px 8px; gap: 4px; }
+  .epic-item { padding: 4px 8px; font-size: 12px; border-radius: 10px;
+               background: #f4f5f7; }
+  .epic-item.active { background: #deebff; }
+  .backlog-main { padding: 10px 12px; }
+
+  /* Calendar: smaller day cells */
+  .cal-grid { font-size: 11px; }
+  .cal-day { min-height: 60px; padding: 2px 4px; }
+  .cal-chip { font-size: 10px; padding: 1px 4px; }
+  .cal-day-num { font-size: 11px; width: 18px; height: 18px; }
+  #cal-grid-wrap { padding: 0 8px 12px; }
+
+  /* Sprint modal: full-width */
+  .sprint-modal { max-width: 100%; }
+
+  /* Page header tabs: scrollable */
+  .page-tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; flex-wrap: nowrap; }
+  .tab { white-space: nowrap; padding: 10px 12px; font-size: 13px; }
+
+  /* Backlog issue rows: tighter */
+  .bl-issue-row { padding: 8px 10px; gap: 6px; }
+  .bl-issue-row .bi-key { min-width: 60px; font-size: 10px; }
+  .bl-issue-row .bi-status { min-width: 60px; font-size: 10px; }
+
+  /* Page header for calendar view */
+  .page-header[style] { flex-wrap: wrap; }
+}
+
+/* Extra-small (iPhone SE) */
+@media (max-width: 375px) {
+  .gn-logo { font-size: 14px; }
+  #jql-input { width: 120px; }
+  .column { width: calc(100vw - 32px); }
+}
+
+/* Epic colours */
+.ec0 { background: #ff5630; }
+.ec1 { background: #ff8b00; }
+.ec2 { background: #36b37e; }
+.ec3 { background: #00b8d9; }
+.ec4 { background: #6554c0; }
+.ec5 { background: #0065ff; }
+
+/* Calendar */
+.cal-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 1px;
+            background: var(--border); border: 1px solid var(--border); border-radius: var(--radius);
+            margin-top: 12px; }
+.cal-dow { background: #f4f5f7; padding: 6px 8px; font-size: 11px; font-weight: 700;
+           color: var(--muted); text-transform: uppercase; letter-spacing: .5px; text-align: center; }
+.cal-day { background: var(--surface); min-height: 100px; padding: 4px 6px;
+           vertical-align: top; position: relative; }
+.cal-day.other-month { background: #f9fafb; }
+.cal-day.today { background: #e6f0ff; }
+.cal-day-num { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px;
+               width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
+               border-radius: 50%; cursor: pointer; }
+.cal-day.today .cal-day-num { background: var(--accent); color: #fff; }
+.cal-chip { font-size: 11px; padding: 2px 6px; border-radius: 3px; margin-bottom: 2px;
+            cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            display: flex; align-items: center; gap: 4px; font-weight: 500; }
+.cal-chip:hover { filter: brightness(.93); }
+.cal-chip.chip-critical { background: #ffebe6; color: #bf2600; }
+.cal-chip.chip-high     { background: #fff3eb; color: #974f0c; }
+.cal-chip.chip-medium   { background: #e6f0ff; color: #0747a6; }
+.cal-chip.chip-low      { background: #e3fcef; color: #006644; }
+.cal-chip.chip-none     { background: #f4f5f7; color: var(--muted); }
+.cal-chip.done-chip     { opacity: .5; text-decoration: line-through; }
+.cal-overflow { font-size: 11px; color: var(--accent); cursor: pointer; padding: 1px 4px; }
+</style>
+</head>
+<body>
+
+<!-- Sidebar mobile backdrop -->
+<div class="sidebar-backdrop" id="sidebar-backdrop" onclick="closeMobSidebar()"></div>
+
+<!-- Global nav -->
+<nav class="global-nav">
+  <button class="mob-menu-btn" onclick="toggleMobSidebar()" aria-label="Menu">&#9776;</button>
+  <div class="gn-logo">
+    <svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm-1.5 14.5v-5l-3 3-1.5-1.5 4.5-4.5 4.5 4.5-1.5 1.5-3-3v5h-1.5z"/></svg>
+    Jira
+  </div>
+  <span class="gn-link">Projects</span>
+  <span class="gn-link active" id="gn-proj-link">— —</span>
+  <span class="gn-spacer"></span>
+  <div class="gn-avatar" title="You" onclick="openSettings()">ME</div>
+</nav>
+
+<div class="app-shell">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sb-project">
+      <div style="display:flex;align-items:center;padding:4px 0 6px">
+        <span class="sb-project-icon" id="sb-icon">P</span>
+        <div>
+          <div class="sb-project-name" id="sb-proj-name">Project</div>
+          <div class="sb-project-type">Company-managed software</div>
+        </div>
+      </div>
+    </div>
+    <nav class="sb-nav">
+      <div class="sb-item active" data-view="board" onclick="switchView('board',this)">
+        <span class="ico">⬛</span> Board
+      </div>
+      <div class="sb-item" data-view="backlog" onclick="switchView('backlog',this)">
+        <span class="ico">☰</span> Backlog
+      </div>
+      <div class="sb-item" data-view="calendar" onclick="switchView('calendar',this)">
+        <span class="ico">📅</span> Calendar
+      </div>
+      <div class="sb-divider"></div>
+      <div class="sb-section">Project settings</div>
+      <div class="sb-item" onclick="openSettings()">
+        <span class="ico">⚙</span> Settings
+      </div>
+    </nav>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- Board view -->
+    <div id="board-view">
+      <!-- Tabs (Board header) -->
+      <div class="page-header">
+        <div class="page-tabs">
+          <span class="tab active">Board</span>
+        </div>
+      </div>
+
+      <!-- Toolbar -->
+      <div class="board-toolbar">
+        <span class="sprint-info">
+          <span class="sprint-name" id="active-sprint-name">—</span>
+          <span id="active-sprint-dates" style="margin-left:6px"></span>
+        </span>
+        <span class="toolbar-sep"></span>
+        <!-- Quick filters -->
+        <div class="qf-group" id="qf-group">
+          <button class="qf-btn" data-qf="mine" onclick="toggleQf(this)">Only My Issues</button>
+          <button class="qf-btn" data-qf="recent" onclick="toggleQf(this)">Recently Updated</button>
+        </div>
+        <span class="toolbar-sep"></span>
+        <input id="jql-input" type="text" placeholder="JQL filter…" autocomplete="off" spellcheck="false" />
+        <button class="jql-clear" onclick="clearJql()" title="Clear">&#10005;</button>
+        <span class="jql-err" id="jql-err"></span>
+        <span class="spacer"></span>
+        <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px">
+          Swimlanes
+          <select class="sw-select" id="sw-select" onchange="render()">
+            <option value="priority">Priority</option>
+            <option value="assignee">Assignee</option>
+            <option value="epic">Epic</option>
+            <option value="none">None</option>
+          </select>
+        </label>
+        <span class="toolbar-sep"></span>
+        <button class="btn btn-ghost btn-sm" id="complete-sprint-btn" onclick="completeSprint()" style="display:none">Complete Sprint</button>
+        <button class="btn btn-primary btn-sm" onclick="openCreate()">+ Create</button>
+      </div>
+
+      <div class="board-scroll" id="board-scroll"></div>
+    </div><!-- /board-view -->
+
+    <!-- Backlog view -->
+    <div id="backlog-view">
+      <div class="page-header">
+        <div class="page-tabs">
+          <span class="tab active">Backlog</span>
+        </div>
+      </div>
+      <div class="backlog-layout">
+        <!-- Epic panel -->
+        <div class="epic-panel">
+          <div class="epic-panel-header">Epics</div>
+          <div class="epic-list" id="epic-list"></div>
+        </div>
+        <!-- Backlog main -->
+        <div class="backlog-main" id="backlog-main"></div>
+      </div>
+    </div><!-- /backlog-view -->
+
+    <!-- Calendar view -->
+    <div id="calendar-view" style="display:none;flex:1;flex-direction:column;overflow:hidden">
+      <div class="page-header" style="display:flex;align-items:center;padding:0 20px">
+        <div class="page-tabs" style="flex:1">
+          <span class="tab active">Calendar</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 0">
+          <button class="btn btn-ghost btn-sm" onclick="calNav(-1)">&#8249;</button>
+          <span id="cal-month-label" style="font-weight:600;font-size:14px;min-width:140px;text-align:center"></span>
+          <button class="btn btn-ghost btn-sm" onclick="calNav(1)">&#8250;</button>
+          <button class="btn btn-ghost btn-sm" onclick="calToday()">Today</button>
+        </div>
+      </div>
+      <div id="cal-grid-wrap" style="flex:1;overflow:auto;padding:0 20px 20px"></div>
+    </div><!-- /calendar-view -->
+
+  </main>
+</div>
+
+<!-- Issue detail overlay -->
+<div class="detail-overlay" id="detail-overlay">
+  <div class="detail-backdrop" onclick="closeDetail()"></div>
+  <div class="detail-panel">
+    <div class="dp-header">
+      <span class="dp-key" id="dp-key"></span>
+      <span class="spacer"></span>
+      <button class="btn btn-ghost btn-sm" onclick="openEdit(currentIssueId)">Edit</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteIssue(currentIssueId)">Delete</button>
+      <button class="modal-close" onclick="closeDetail()">&#10005;</button>
+    </div>
+    <div class="dp-body">
+      <div class="dp-title-area">
+        <div class="dp-title" id="dp-title"></div>
+        <div class="dp-desc" id="dp-desc" style="display:none"></div>
+      </div>
+      <div class="dp-fields">
+        <div class="dp-field"><span class="lbl">Status</span><span class="val" id="dp-status"></span></div>
+        <div class="dp-field"><span class="lbl">Priority</span><span class="val" id="dp-priority"></span></div>
+        <div class="dp-field"><span class="lbl">Type</span><span class="val" id="dp-type"></span></div>
+        <div class="dp-field"><span class="lbl">Assignee</span><span class="val" id="dp-assignee"></span></div>
+        <div class="dp-field"><span class="lbl">Sprint</span><span class="val" id="dp-sprint"></span></div>
+        <div class="dp-field"><span class="lbl">Epic</span><span class="val" id="dp-epic"></span></div>
+        <div class="dp-field"><span class="lbl">Labels</span><span class="val" id="dp-labels"></span></div>
+        <div class="dp-field"><span class="lbl">Due Date</span><span class="val" id="dp-due"></span></div>
+        <div class="dp-field"><span class="lbl">Story pts</span><span class="val" id="dp-points"></span></div>
+        <div class="dp-field"><span class="lbl">Created</span><span class="val" id="dp-created"></span></div>
+      </div>
+    </div>
+    <div class="dp-footer">
+      <select class="sw-select" id="dp-status-select" onchange="changeStatus(this.value)" style="height:28px;font-size:12px">
+        <option value="backlog">Backlog</option>
+        <option value="todo">To Do</option>
+        <option value="inprogress">In Progress</option>
+        <option value="review">Review</option>
+        <option value="done">Done</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<!-- Create / Edit Modal -->
+<div class="overlay hidden" id="modal-overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-title">Create Issue</h2>
+      <button class="modal-close" onclick="closeModal()">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      <div class="field"><label>Summary *</label>
+        <input id="f-title" type="text" placeholder="Short summary" /></div>
+      <div class="field"><label>Description</label>
+        <textarea id="f-desc" placeholder="Add details…"></textarea></div>
+      <div class="field-row">
+        <div class="field"><label>Type</label>
+          <select id="f-type">
+            <option value="task">Task</option><option value="story">Story</option>
+            <option value="bug">Bug</option><option value="epic">Epic</option>
+            <option value="subtask">Sub-task</option>
+          </select></div>
+        <div class="field"><label>Priority</label>
+          <select id="f-priority">
+            <option value="critical">Critical</option><option value="high">High</option>
+            <option value="medium" selected>Medium</option>
+            <option value="low">Low</option><option value="none">None</option>
+          </select></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Status</label>
+          <select id="f-status">
+            <option value="backlog">Backlog</option><option value="todo">To Do</option>
+            <option value="inprogress">In Progress</option>
+            <option value="review">Review</option><option value="done">Done</option>
+          </select></div>
+        <div class="field"><label>Assignee</label>
+          <input id="f-assignee" type="text" placeholder="username" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Sprint</label>
+          <select id="f-sprint-sel"></select></div>
+        <div class="field"><label>Epic</label>
+          <select id="f-epic-sel"></select></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Labels</label>
+          <input id="f-labels" type="text" placeholder="frontend, backend, …" /></div>
+        <div class="field" style="max-width:140px"><label>Due Date</label>
+          <input id="f-due" type="date" /></div>
+        <div class="field" style="max-width:100px"><label>Story Points</label>
+          <input id="f-points" type="number" min="0" max="99" placeholder="0" /></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="modal-save-btn" onclick="saveIssue()">Create</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sprint create/edit modal -->
+<div class="overlay hidden" id="sprint-modal-overlay" onclick="if(event.target===this)closeSprintModal()">
+  <div class="modal sprint-modal">
+    <div class="modal-header">
+      <h2 id="sm-title">Create Sprint</h2>
+      <button class="modal-close" onclick="closeSprintModal()">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      <div class="field"><label>Sprint Name *</label>
+        <input id="sm-name" type="text" placeholder="e.g. Sprint 3" /></div>
+      <div class="field-row">
+        <div class="field"><label>Start Date</label>
+          <input id="sm-start" type="date" /></div>
+        <div class="field"><label>End Date</label>
+          <input id="sm-end" type="date" /></div>
+      </div>
+      <div class="field"><label>Goal</label>
+        <textarea id="sm-goal" style="min-height:60px" placeholder="Sprint goal…"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeSprintModal()">Cancel</button>
+      <button class="btn btn-primary" id="sm-save-btn" onclick="saveSprint()">Create</button>
+    </div>
+  </div>
+</div>
+
+<!-- Settings modal -->
+<div class="overlay hidden" id="settings-overlay" onclick="if(event.target===this)closeSettings()">
+  <div class="modal sprint-modal">
+    <div class="modal-header"><h2>Project Settings</h2>
+      <button class="modal-close" onclick="closeSettings()">&#10005;</button></div>
+    <div class="modal-body">
+      <div class="field"><label>Project Name</label>
+        <input id="s-name" type="text" /></div>
+      <div class="field"><label>Project Key</label>
+        <input id="s-key" type="text" placeholder="e.g. PROJ" /></div>
+      <div class="field"><label>Your Name (for "Only My Issues")</label>
+        <input id="s-me" type="text" placeholder="username" /></div>
+      <div style="padding-top:8px;border-top:1px solid var(--border)">
+        <button class="btn btn-sm" style="color:var(--danger);border:1px solid var(--border);background:#f4f5f7"
+                onclick="clearAllData()">Clear all data</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeSettings()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveSettings()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Context menu -->
+<div class="ctx-menu" id="ctx-menu" style="display:none"></div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Mobile sidebar helpers ──
+function toggleMobSidebar() {
+  const sb = document.querySelector('.sidebar');
+  const bd = document.getElementById('sidebar-backdrop');
+  const open = sb.classList.toggle('mob-open');
+  bd.classList.toggle('open', open);
+}
+function closeMobSidebar() {
+  document.querySelector('.sidebar').classList.remove('mob-open');
+  document.getElementById('sidebar-backdrop').classList.remove('open');
+}
+
+// ────────────────────────────────────────────────
+// CONSTANTS
+// ────────────────────────────────────────────────
+const COLS = [
+  { id:'backlog',    label:'Backlog' },
+  { id:'todo',       label:'To Do' },
+  { id:'inprogress', label:'In Progress' },
+  { id:'review',     label:'Review' },
+  { id:'done',       label:'Done' },
+];
+const PRI_ORDER   = ['critical','high','medium','low','none'];
+const PRI_LABELS  = {critical:'Critical',high:'High',medium:'Medium',low:'Low',none:'None'};
+const PRI_ICONS   = {critical:'🔴',high:'🟠',medium:'🔵',low:'🟢',none:'⚪'};
+const PRI_COLORS  = {critical:'var(--p-critical)',high:'var(--p-high)',medium:'var(--p-medium)',low:'var(--p-low)',none:'var(--p-none)'};
+const TYPE_ICONS  = {task:'◻',story:'⬡',bug:'🐛',epic:'⚡',subtask:'⤷'};
+const EPIC_COLORS = ['ec0','ec1','ec2','ec3','ec4','ec5'];
+
+// ────────────────────────────────────────────────
+// STATE
+// ────────────────────────────────────────────────
+function load(k,d){ try{return JSON.parse(localStorage.getItem(k))??d;}catch{return d;} }
+function save(k,v){ localStorage.setItem(k,JSON.stringify(v)); }
+
+let issues   = load('ji2_issues',   sampleIssues());
+let sprints  = load('ji2_sprints',  sampleSprints());
+let settings = load('ji2_settings', {name:'My Project',key:'PROJ',counter:7,me:''});
+let activeView = 'board';
+let jqlFilter  = '';
+let activeQf   = new Set();
+let epicFilter = null;   // for backlog epic panel
+let currentIssueId = null;
+let editingId = null;
+let editingSprintId = null;
+let dragId = null;
+let swCollapsed = {};
+
+function sampleSprints(){
+  const now = Date.now();
+  const d = (n)=>new Date(now+n*86400000).toISOString().slice(0,10);
+  return [
+    {id:'s1',name:'Sprint 1',start:d(-14),end:d(0),goal:'Ship auth & search',status:'active'},
+    {id:'s2',name:'Sprint 2',start:d(1),end:d(14),goal:'Dashboard improvements',status:'planned'},
+  ];
+}
+function sampleIssues(){
+  const d=(n)=>new Date(Date.now()+n*864e5).toISOString().slice(0,10);
+  return [
+    {id:'i1',key:'PROJ-1',title:'Setup CI/CD pipeline',desc:'Configure GitHub Actions.',type:'task',priority:'high',status:'inprogress',assignee:'alice',labels:['devops'],sprint:'s1',epic:null,points:5,dueDate:d(3),created:Date.now()-864e5*5},
+    {id:'i2',key:'PROJ-2',title:'Fix login redirect bug',desc:'After logout, users land on broken page.',type:'bug',priority:'critical',status:'todo',assignee:'bob',labels:['auth'],sprint:'s1',epic:null,points:3,dueDate:d(1),created:Date.now()-864e5*3},
+    {id:'i3',key:'PROJ-3',title:'Add dark mode',desc:'',type:'story',priority:'medium',status:'backlog',assignee:'',labels:['ui'],sprint:'s2',epic:null,points:8,dueDate:d(10),created:Date.now()-864e5*2},
+    {id:'i4',key:'PROJ-4',title:'Improve search performance',desc:'Elasticsearch migration.',type:'task',priority:'high',status:'review',assignee:'alice',labels:['perf'],sprint:'s1',epic:null,points:13,dueDate:d(5),created:Date.now()-864e5*1},
+    {id:'i5',key:'PROJ-5',title:'Write onboarding docs',desc:'',type:'task',priority:'low',status:'done',assignee:'charlie',labels:['docs'],sprint:'s1',epic:null,points:2,dueDate:d(-1),created:Date.now()-864e5*7},
+    {id:'i6',key:'PROJ-6',title:'User profile page',desc:'Edit name, avatar, notifications.',type:'story',priority:'medium',status:'todo',assignee:'bob',labels:['ui'],sprint:'s2',epic:null,points:5,dueDate:d(7),created:Date.now()-864e5*1},
+  ];
+}
+// Static epics
+let epics = load('ji2_epics', []);
+function saveAll(){ save('ji2_issues',issues); save('ji2_sprints',sprints); save('ji2_settings',settings); save('ji2_epics',epics); }
+
+function nextKey(){
+  const k=`${settings.key}-${settings.counter}`;
+  settings.counter++; save('ji2_settings',settings); return k;
+}
+function activeSprint(){ return sprints.find(s=>s.status==='active')||null; }
+
+// ────────────────────────────────────────────────
+// JQL
+// ────────────────────────────────────────────────
+function parseJql(expr){
+  expr=expr.trim();
+  if(!expr) return ()=>true;
+  expr=expr.replace(/\s+order\s+by\s+.*/i,'').trim();
+  const tokens=tokenize(expr); let pos=0;
+  function peek(){return tokens[pos];}
+  function consume(){return tokens[pos++];}
+  function expect(v){if(tokens[pos]!==v)throw new Error(`Expected "${v}" near "${tokens[pos]}"`);pos++;}
+  function parseExpr(){return parseOr();}
+  function parseOr(){let l=parseAnd();while(peek()&&peek().toUpperCase()==='OR'){consume();const r=parseAnd();l=((a,b)=>(i)=>a(i)||b(i))(l,r);}return l;}
+  function parseAnd(){let l=parseNot();while(peek()&&peek().toUpperCase()==='AND'){consume();const r=parseNot();l=((a,b)=>(i)=>a(i)&&b(i))(l,r);}return l;}
+  function parseNot(){if(peek()&&peek().toUpperCase()==='NOT'){consume();const inner=parsePrim();return i=>!inner(i);}return parsePrim();}
+  function parsePrim(){if(peek()==='('){consume();const e=parseExpr();expect(')');return e;}return parseCond();}
+  function parseCond(){
+    const field=consume(); if(!field)throw new Error('Expected field');
+    const op=consume(); if(!op)throw new Error('Expected operator after '+field);
+    const opU=op.toUpperCase();
+    if(opU==='IN'||(opU==='NOT'&&peek()&&peek().toUpperCase()==='IN')){
+      const neg=opU==='NOT'; if(neg)consume();
+      expect('('); const vals=[];
+      while(peek()&&peek()!==')'){vals.push(unquote(consume()).toLowerCase());if(peek()===',')consume();}
+      expect(')'); return makeIn(field.toLowerCase(),vals,neg);
+    }
+    const val=unquote(consume()).toLowerCase();
+    if(opU==='=')  return makeEq(field.toLowerCase(),val,false);
+    if(opU==='!=') return makeEq(field.toLowerCase(),val,true);
+    if(opU==='~')  return makeLike(field.toLowerCase(),val,false);
+    if(opU==='!~') return makeLike(field.toLowerCase(),val,true);
+    throw new Error('Unknown op: '+op);
+  }
+  function fv(issue,field){
+    if(field==='priority') return issue.priority.toLowerCase();
+    if(field==='status')   return issue.status.toLowerCase();
+    if(field==='type')     return issue.type.toLowerCase();
+    if(field==='assignee') return (issue.assignee||'').toLowerCase();
+    if(field==='labels')   return (issue.labels||[]).map(l=>l.toLowerCase());
+    if(field==='sprint'){
+      const sp=sprints.find(s=>s.id===issue.sprint);
+      return sp?(sp.name.toLowerCase()):'';
+    }
+    if(field==='epic'){
+      const ep=epics.find(e=>e.id===issue.epic);
+      return ep?(ep.title.toLowerCase()):'';
+    }
+    if(field==='key')     return issue.key.toLowerCase();
+    if(field==='summary'||field==='text') return issue.title.toLowerCase()+' '+(issue.desc||'').toLowerCase();
+    if(field==='points')  return String(issue.points||0);
+    return '';
+  }
+  function makeEq(f,v,neg){return i=>{const val=fv(i,f);const m=Array.isArray(val)?val.includes(v):val===v;return neg?!m:m;};}
+  function makeIn(f,vs,neg){return i=>{const val=fv(i,f);const m=Array.isArray(val)?val.some(x=>vs.includes(x)):vs.includes(val);return neg?!m:m;};}
+  function makeLike(f,v,neg){return i=>{const val=fv(i,f);const s=Array.isArray(val)?val.join(' '):val;const m=s.includes(v);return neg?!m:m;};}
+  function unquote(s){if(!s)return '';if((s[0]==='"'&&s[s.length-1]==='"')||(s[0]==="'"&&s[s.length-1]==="'"))return s.slice(1,-1);return s;}
+  const fn=parseExpr();
+  if(pos<tokens.length)throw new Error('Unexpected: '+tokens[pos]);
+  return fn;
+}
+function tokenize(expr){
+  const toks=[]; let i=0;
+  while(i<expr.length){
+    if(/\s/.test(expr[i])){i++;continue;}
+    if(expr[i]==='"'||expr[i]==="'"){const q=expr[i++];let s=q;while(i<expr.length&&expr[i]!==q)s+=expr[i++];s+=(expr[i++]||'');toks.push(s);continue;}
+    if(expr[i]==='!'&&expr[i+1]==='='){toks.push('!=');i+=2;continue;}
+    if(expr[i]==='!'&&expr[i+1]==='~'){toks.push('!~');i+=2;continue;}
+    if('()=~,'.includes(expr[i])){toks.push(expr[i++]);continue;}
+    let w='';while(i<expr.length&&!/[\s(),=~!]/.test(expr[i]))w+=expr[i++];
+    if(w)toks.push(w);
+  }
+  return toks;
+}
+
+function getFiltered(){
+  const errEl=document.getElementById('jql-err');
+  const inp=document.getElementById('jql-input');
+  let list=[...issues];
+
+  // Quick filters
+  if(activeQf.has('mine') && settings.me){
+    list=list.filter(i=>(i.assignee||'').toLowerCase()===settings.me.toLowerCase());
+  }
+  if(activeQf.has('recent')){
+    const cutoff=Date.now()-7*864e5;
+    list=list.filter(i=>i.created>=cutoff);
+  }
+
+  // JQL
+  if(jqlFilter.trim()){
+    try{
+      const fn=parseJql(jqlFilter);
+      inp.classList.remove('error'); errEl.textContent='';
+      list=list.filter(fn);
+    }catch(e){
+      inp.classList.add('error'); errEl.textContent='⚠ '+e.message;
+    }
+  } else { inp.classList.remove('error'); errEl.textContent=''; }
+
+  return list;
+}
+
+// ────────────────────────────────────────────────
+// VIEW SWITCH
+// ────────────────────────────────────────────────
+function switchView(v, el){
+  activeView=v;
+  document.getElementById('board-view').style.display    = v==='board'    ? 'flex' : 'none';
+  document.getElementById('backlog-view').style.display  = v==='backlog'  ? 'flex' : 'none';
+  document.getElementById('calendar-view').style.display = v==='calendar' ? 'flex' : 'none';
+  document.querySelectorAll('.sb-item').forEach(i=>i.classList.remove('active'));
+  el.classList.add('active');
+  closeMobSidebar();
+  render();
+}
+
+// ────────────────────────────────────────────────
+// RENDER BOARD
+// ────────────────────────────────────────────────
+function renderBoard(){
+  const sp=activeSprint();
+  document.getElementById('active-sprint-name').textContent = sp ? sp.name : 'No active sprint';
+  document.getElementById('active-sprint-dates').textContent = sp ? `${sp.start} – ${sp.end}` : '';
+  document.getElementById('complete-sprint-btn').style.display = sp ? '' : 'none';
+
+  const filtered = getFiltered();
+  // Board shows only active-sprint issues (+ backlog if no active sprint)
+  const board = sp
+    ? filtered.filter(i=>i.sprint===sp.id)
+    : filtered.filter(i=>i.status!=='backlog');
+
+  const swMode = document.getElementById('sw-select').value;
+  const scroll = document.getElementById('board-scroll');
+  scroll.innerHTML='';
+
+  COLS.forEach(col=>{
+    const colIssues = board.filter(i=>i.status===col.id);
+    const colEl = mk('div','column');
+    colEl.dataset.col = col.id;
+
+    const hdr = mk('div','col-header');
+    hdr.innerHTML = `${col.label} <span class="cnt">${colIssues.length}</span>`;
+    colEl.appendChild(hdr);
+
+    const body = mk('div','col-body');
+
+    if(swMode==='none'){
+      const dz = makeDz(col.id, null);
+      colIssues.forEach(i=>dz.appendChild(makeCard(i)));
+      if(!colIssues.length) dz.innerHTML='<div style="text-align:center;padding:24px 0;font-size:12px;color:var(--muted)">Drop issues here</div>';
+      body.appendChild(dz);
+    } else {
+      const groups = groupIssues(colIssues, swMode);
+      groups.forEach(({key, label, color, issues:gi})=>{
+        const swKey=`${col.id}-${key}`;
+        const collapsed=swCollapsed[swKey]||false;
+        const lane=mk('div','sw-lane');
+        const lhdr=mk('div','sw-lane-header');
+        lhdr.innerHTML=`<span class="dot" style="background:${color}"></span>${label}<span class="sw-cnt cnt" style="margin-left:4px">${gi.length}</span><span class="caret">${collapsed?'▶':'▼'}</span>`;
+        lhdr.onclick=()=>{swCollapsed[swKey]=!collapsed;renderBoard();};
+        lane.appendChild(lhdr);
+        const dz=makeDz(col.id, swMode==='priority'?key:null);
+        dz.className+=' lane-drop'+(collapsed?' collapsed':'');
+        gi.forEach(i=>dz.appendChild(makeCard(i)));
+        lane.appendChild(dz);
+        body.appendChild(lane);
+      });
+    }
+
+    colEl.appendChild(body);
+    scroll.appendChild(colEl);
+  });
+}
+
+function groupIssues(list, mode){
+  if(mode==='priority'){
+    // Always show Critical / High / Medium / Low lanes (omit None if empty)
+    return PRI_ORDER.map(p=>({
+      key:p, label:PRI_LABELS[p], color:PRI_COLORS[p],
+      issues:list.filter(i=>i.priority===p)
+    })).filter(g=>g.key!=='none'||g.issues.length);
+  }
+  if(mode==='assignee'){
+    const map={};
+    list.forEach(i=>{const k=i.assignee||'Unassigned';(map[k]=map[k]||[]).push(i);});
+    return Object.entries(map).map(([k,v],idx)=>({
+      key:k,label:k,
+      color:`hsl(${(idx*67)%360},50%,55%)`,
+      issues:v
+    }));
+  }
+  if(mode==='epic'){
+    const map={};
+    list.forEach(i=>{
+      const ep=epics.find(e=>e.id===i.epic);
+      const k=ep?ep.id:'no-epic';
+      const label=ep?ep.title:'No Epic';
+      (map[k]=map[k]||{label,color:ep?`var(--${ep.color.replace('ec','p-').replace('ec0','p-critical').replace('ec1','p-high').replace('ec2','p-low').replace('ec3','p-medium').replace('ec4','p-none').replace('ec5','p-medium')})`:PRI_COLORS.none,issues:[]}).issues.push(i);
+    });
+    // simpler colour map
+    return Object.entries(map).map(([k,v])=>({
+      key:k,label:v.label,
+      color:k==='no-epic'?'#97a0af':'#36b37e',
+      issues:v.issues
+    }));
+  }
+  return [{key:'all',label:'All',color:'#97a0af',issues:list}];
+}
+
+function makeDz(colId, priKey){
+  const dz=mk('div','lane-drop drop-zone');
+  dz.dataset.col=colId;
+  if(priKey) dz.dataset.pri=priKey;
+  dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag-over');});
+  dz.addEventListener('dragleave',e=>{if(!dz.contains(e.relatedTarget))dz.classList.remove('drag-over');});
+  dz.addEventListener('drop',e=>{
+    e.preventDefault(); dz.classList.remove('drag-over');
+    if(!dragId)return;
+    const issue=issues.find(i=>i.id===dragId); if(!issue)return;
+    issue.status=dz.dataset.col;
+    if(dz.dataset.pri) issue.priority=dz.dataset.pri;
+    saveAll(); render();
+    toast(`Moved to ${COLS.find(c=>c.id===dz.dataset.col)?.label}`);
+  });
+  return dz;
+}
+
+function makeCard(issue){
+  const card=mk('div',`card p-${issue.priority}`);
+  card.dataset.id=issue.id;
+  card.draggable=true;
+  const initials=issue.assignee?(issue.assignee[0]||'?').toUpperCase():'';
+  const avatarColors=['#5243aa','#0747a6','#006644','#974f0c','#bf2600'];
+  const aColor=avatarColors[(issue.assignee||'').length%avatarColors.length];
+
+  const today=new Date().toISOString().slice(0,10);
+  const isOverdue=issue.dueDate&&issue.dueDate<today&&issue.status!=='done';
+  card.innerHTML=`
+    <div class="card-key">${issue.key}</div>
+    <div class="card-title">${esc(issue.title)}</div>
+    ${issue.dueDate?`<div style="font-size:11px;margin-bottom:5px;color:${isOverdue?'var(--danger)':'var(--muted)'}">📅 ${issue.dueDate}${isOverdue?' ⚠':''}</div>`:''}
+    <div class="card-foot">
+      <span class="type-ico" title="${issue.type}">${TYPE_ICONS[issue.type]||'◻'}</span>
+      <span class="pri-ico" title="${PRI_LABELS[issue.priority]}">${PRI_ICONS[issue.priority]}</span>
+      ${issue.points?`<span class="points-badge">${issue.points}</span>`:''}
+      ${issue.assignee?`<span class="assignee-ava" style="background:${aColor}" title="${esc(issue.assignee)}">${initials}</span>`:''}
+    </div>`;
+
+  card.addEventListener('click',()=>openDetail(issue.id));
+  card.addEventListener('dragstart',e=>{dragId=issue.id;card.classList.add('dragging');e.dataTransfer.effectAllowed='move';});
+  card.addEventListener('dragend',()=>{dragId=null;card.classList.remove('dragging');document.querySelectorAll('.drag-over').forEach(el=>el.classList.remove('drag-over'));});
+  card.addEventListener('contextmenu',e=>{e.preventDefault();showCtxMenu(e,issue);});
+  return card;
+}
+
+// ────────────────────────────────────────────────
+// RENDER BACKLOG
+// ────────────────────────────────────────────────
+function renderBacklog(){
+  // Epic panel
+  const epicList=document.getElementById('epic-list');
+  epicList.innerHTML='';
+  const allItem=mk('div','epic-item'+(epicFilter===null?' active':''));
+  allItem.innerHTML='<span class="epic-dot" style="background:#97a0af"></span>All Issues';
+  allItem.onclick=()=>{epicFilter=null;renderBacklog();};
+  epicList.appendChild(allItem);
+
+  epics.forEach((ep,idx)=>{
+    const item=mk('div','epic-item'+(epicFilter===ep.id?' active':''));
+    item.innerHTML=`<span class="epic-dot ${ep.color}"></span>${esc(ep.title)}`;
+    item.onclick=()=>{epicFilter=ep.id;renderBacklog();};
+    epicList.appendChild(item);
+  });
+
+  const addEpicBtn=mk('div','epic-item');
+  addEpicBtn.style.color='var(--accent)';
+  addEpicBtn.innerHTML='+ Create Epic';
+  addEpicBtn.onclick=createEpicPrompt;
+  epicList.appendChild(addEpicBtn);
+
+  // Backlog main
+  const main=document.getElementById('backlog-main');
+  main.innerHTML='';
+
+  const filtered=getFiltered();
+  const visible=epicFilter?filtered.filter(i=>i.epic===epicFilter):filtered;
+
+  // Sprint sections
+  sprints.forEach(sp=>{
+    const spIssues=visible.filter(i=>i.sprint===sp.id);
+    const section=renderSprintSection(sp,spIssues);
+    main.appendChild(section);
+  });
+
+  // Backlog (no sprint)
+  const noSprint=visible.filter(i=>!i.sprint||!sprints.find(s=>s.id===i.sprint));
+  const blSect=mk('div','backlog-section');
+  const blHdr=mk('div','backlog-section-header');
+  blHdr.innerHTML=`<span>Backlog</span><span class="cnt" style="margin-left:6px;font-size:12px;background:#ebecf0;border-radius:10px;padding:1px 7px;color:var(--muted)">${noSprint.length}</span>
+    <span class="spacer" style="flex:1"></span>
+    <button class="btn btn-ghost btn-sm" onclick="openCreateBacklog()">+ Create Issue</button>`;
+  blSect.appendChild(blHdr);
+  const blIssues=mk('div');
+  noSprint.forEach(i=>blIssues.appendChild(makeBlRow(i)));
+  if(!noSprint.length){
+    const emp=mk('div');
+    emp.style='text-align:center;padding:24px;font-size:13px;color:var(--muted)';
+    emp.textContent='No issues in backlog';
+    blIssues.appendChild(emp);
+  }
+  blSect.appendChild(blIssues);
+  main.appendChild(blSect);
+}
+
+function renderSprintSection(sp, spIssues){
+  const collapsed=swCollapsed['sprint-'+sp.id]||false;
+  const section=mk('div','backlog-sprint');
+
+  const hdr=mk('div','sprint-header');
+  hdr.innerHTML=`
+    <span class="caret">${collapsed?'▶':'▼'}</span>
+    <span class="s-name">${esc(sp.name)}</span>
+    <span class="sprint-status ${sp.status}">${sp.status==='active'?'Active':'Planned'}</span>
+    ${sp.start?`<span class="s-dates">${sp.start} – ${sp.end}</span>`:''}
+    <span class="s-cnt">${spIssues.length} issue${spIssues.length!==1?'s':''}</span>
+    <span class="spacer" style="flex:1"></span>`;
+  hdr.onclick=(e)=>{if(e.target.closest('button'))return;swCollapsed['sprint-'+sp.id]=!collapsed;renderBacklog();};
+
+  // Sprint action buttons
+  const acts=mk('div','s-actions');
+  if(sp.status==='planned'){
+    const startBtn=mk('button','btn btn-success btn-sm');
+    startBtn.textContent='Start Sprint';
+    startBtn.onclick=e=>{e.stopPropagation();startSprint(sp.id);};
+    acts.appendChild(startBtn);
+  }
+  if(sp.status==='active'){
+    const complBtn=mk('button','btn btn-ghost btn-sm');
+    complBtn.textContent='Complete Sprint';
+    complBtn.onclick=e=>{e.stopPropagation();completeSprint(sp.id);};
+    acts.appendChild(complBtn);
+  }
+  const editBtn=mk('button','btn btn-ghost btn-sm');
+  editBtn.textContent='Edit';
+  editBtn.onclick=e=>{e.stopPropagation();openSprintModal(sp.id);};
+  acts.appendChild(editBtn);
+  hdr.appendChild(acts);
+  section.appendChild(hdr);
+
+  const issuesEl=mk('div','sprint-issues'+(collapsed?' collapsed':''));
+  spIssues.forEach(i=>issuesEl.appendChild(makeBlRow(i)));
+  if(!spIssues.length){
+    const emp=mk('div');
+    emp.style='padding:16px 14px;font-size:13px;color:var(--muted);text-align:center';
+    emp.textContent='No issues — drag issues here or create one';
+    issuesEl.appendChild(emp);
+  }
+  section.appendChild(issuesEl);
+
+  const footer=mk('div','sprint-footer');
+  const createBtn=mk('button','btn btn-ghost btn-sm');
+  createBtn.textContent='+ Create Issue';
+  createBtn.onclick=()=>openCreateInSprint(sp.id);
+  footer.appendChild(createBtn);
+  if(sp.goal){const g=mk('span');g.style='font-size:12px;color:var(--muted)';g.textContent='Goal: '+sp.goal;footer.appendChild(g);}
+  section.appendChild(footer);
+  return section;
+}
+
+function makeBlRow(issue){
+  const row=mk('div','bl-issue-row');
+  const ep=epics.find(e=>e.id===issue.epic);
+  row.innerHTML=`
+    <span class="type-ico" title="${issue.type}">${TYPE_ICONS[issue.type]||'◻'}</span>
+    <span class="bi-key">${issue.key}</span>
+    <span class="bi-title">${esc(issue.title)}</span>
+    ${ep?`<span class="type-tag type-epic" style="font-size:10px">${esc(ep.title)}</span>`:''}
+    <span class="pri-ico" title="${PRI_LABELS[issue.priority]}">${PRI_ICONS[issue.priority]}</span>
+    <span class="stat stat-${issue.status}">${COLS.find(c=>c.id===issue.status)?.label||issue.status}</span>
+    <span class="bi-points">${issue.points||'—'}</span>`;
+  row.onclick=()=>openDetail(issue.id);
+  row.addEventListener('contextmenu',e=>{e.preventDefault();showCtxMenu(e,issue);});
+  return row;
+}
+
+// ────────────────────────────────────────────────
+// RENDER DISPATCH
+// ────────────────────────────────────────────────
+function render(){
+  updateProjectMeta();
+  if(activeView==='board')    renderBoard();
+  else if(activeView==='backlog')   renderBacklog();
+  else if(activeView==='calendar')  renderCalendar();
+}
+
+function updateProjectMeta(){
+  document.getElementById('sb-proj-name').textContent = settings.name;
+  document.getElementById('sb-icon').textContent = (settings.key||'P')[0];
+  document.getElementById('gn-proj-link').textContent = settings.name;
+}
+
+// ────────────────────────────────────────────────
+// DETAIL PANEL
+// ────────────────────────────────────────────────
+function openDetail(id){
+  currentIssueId=id;
+  const issue=issues.find(i=>i.id===id); if(!issue)return;
+  const ep=epics.find(e=>e.id===issue.epic);
+  const sp=sprints.find(s=>s.id===issue.sprint);
+
+  document.getElementById('dp-key').textContent=issue.key;
+  document.getElementById('dp-title').textContent=issue.title;
+  const desc=document.getElementById('dp-desc');
+  if(issue.desc&&issue.desc.trim()){desc.textContent=issue.desc;desc.style.display='block';}
+  else desc.style.display='none';
+  document.getElementById('dp-status').innerHTML=`<span class="stat stat-${issue.status}">${COLS.find(c=>c.id===issue.status)?.label||issue.status}</span>`;
+  document.getElementById('dp-priority').innerHTML=`<span class="pri pri-${issue.priority}">${PRI_ICONS[issue.priority]} ${PRI_LABELS[issue.priority]}</span>`;
+  document.getElementById('dp-type').innerHTML=`<span class="type-tag type-${issue.type}">${TYPE_ICONS[issue.type]} ${issue.type}</span>`;
+  document.getElementById('dp-assignee').textContent=issue.assignee||'Unassigned';
+  document.getElementById('dp-sprint').textContent=sp?sp.name:'None';
+  document.getElementById('dp-epic').textContent=ep?ep.title:'None';
+  document.getElementById('dp-labels').textContent=(issue.labels||[]).join(', ')||'—';
+  document.getElementById('dp-due').textContent=issue.dueDate||'—';
+  document.getElementById('dp-points').textContent=issue.points||'—';
+  document.getElementById('dp-created').textContent=new Date(issue.created).toLocaleDateString();
+  document.getElementById('dp-status-select').value=issue.status;
+
+  document.getElementById('detail-overlay').classList.add('open');
+}
+
+function closeDetail(){
+  document.getElementById('detail-overlay').classList.remove('open');
+  currentIssueId=null;
+}
+
+function changeStatus(newStatus){
+  if(!currentIssueId)return;
+  const issue=issues.find(i=>i.id===currentIssueId); if(!issue)return;
+  issue.status=newStatus; saveAll(); render(); openDetail(currentIssueId);
+}
+
+// ────────────────────────────────────────────────
+// CREATE / EDIT MODAL
+// ────────────────────────────────────────────────
+function populateSprintSelect(selectedId){
+  const sel=document.getElementById('f-sprint-sel');
+  sel.innerHTML='<option value="">Backlog (no sprint)</option>';
+  sprints.forEach(sp=>{
+    const o=document.createElement('option');
+    o.value=sp.id; o.textContent=sp.name+(sp.status==='active'?' (active)':'');
+    if(sp.id===selectedId)o.selected=true;
+    sel.appendChild(o);
+  });
+}
+function populateEpicSelect(selectedId){
+  const sel=document.getElementById('f-epic-sel');
+  sel.innerHTML='<option value="">No Epic</option>';
+  epics.forEach(ep=>{
+    const o=document.createElement('option');
+    o.value=ep.id; o.textContent=ep.title;
+    if(ep.id===selectedId)o.selected=true;
+    sel.appendChild(o);
+  });
+}
+
+function openCreate(){
+  editingId=null;
+  document.getElementById('modal-title').textContent='Create Issue';
+  document.getElementById('modal-save-btn').textContent='Create';
+  document.getElementById('f-title').value='';
+  document.getElementById('f-desc').value='';
+  document.getElementById('f-type').value='task';
+  document.getElementById('f-priority').value='medium';
+  document.getElementById('f-status').value='todo';
+  document.getElementById('f-assignee').value='';
+  document.getElementById('f-labels').value='';
+  document.getElementById('f-due').value='';
+  document.getElementById('f-points').value='';
+  const sp=activeSprint();
+  populateSprintSelect(sp?sp.id:'');
+  populateEpicSelect('');
+  document.getElementById('modal-overlay').classList.remove('hidden');
+  setTimeout(()=>document.getElementById('f-title').focus(),50);
+}
+function openCreateBacklog(){ openCreate(); document.getElementById('f-status').value='backlog'; document.getElementById('f-sprint-sel').value=''; }
+function openCreateInSprint(spId){ openCreate(); document.getElementById('f-sprint-sel').value=spId||''; }
+
+function openEdit(id){
+  const issue=issues.find(i=>i.id===id); if(!issue)return;
+  editingId=id;
+  document.getElementById('modal-title').textContent='Edit Issue';
+  document.getElementById('modal-save-btn').textContent='Save';
+  document.getElementById('f-title').value=issue.title;
+  document.getElementById('f-desc').value=issue.desc||'';
+  document.getElementById('f-type').value=issue.type;
+  document.getElementById('f-priority').value=issue.priority;
+  document.getElementById('f-status').value=issue.status;
+  document.getElementById('f-assignee').value=issue.assignee||'';
+  document.getElementById('f-labels').value=(issue.labels||[]).join(', ');
+  document.getElementById('f-due').value=issue.dueDate||'';
+  document.getElementById('f-points').value=issue.points||'';
+  populateSprintSelect(issue.sprint||'');
+  populateEpicSelect(issue.epic||'');
+  document.getElementById('modal-overlay').classList.remove('hidden');
+  setTimeout(()=>document.getElementById('f-title').focus(),50);
+}
+
+function closeModal(){ document.getElementById('modal-overlay').classList.add('hidden'); }
+
+function saveIssue(){
+  const title=document.getElementById('f-title').value.trim();
+  if(!title){document.getElementById('f-title').focus();return;}
+  const labels=document.getElementById('f-labels').value.split(',').map(l=>l.trim()).filter(Boolean);
+  const points=parseInt(document.getElementById('f-points').value)||0;
+  const sprintId=document.getElementById('f-sprint-sel').value||null;
+  const epicId=document.getElementById('f-epic-sel').value||null;
+  const dueDate=document.getElementById('f-due').value||null;
+
+  if(editingId){
+    const issue=issues.find(i=>i.id===editingId); if(!issue)return;
+    Object.assign(issue,{title,desc:document.getElementById('f-desc').value,
+      type:document.getElementById('f-type').value,priority:document.getElementById('f-priority').value,
+      status:document.getElementById('f-status').value,assignee:document.getElementById('f-assignee').value.trim(),
+      labels,sprint:sprintId,epic:epicId,points,dueDate});
+    saveAll(); closeModal();
+    if(currentIssueId===editingId)openDetail(editingId);
+    render(); toast('Issue updated');
+  } else {
+    const issue={id:'i'+Date.now(),key:nextKey(),title,desc:document.getElementById('f-desc').value,
+      type:document.getElementById('f-type').value,priority:document.getElementById('f-priority').value,
+      status:document.getElementById('f-status').value,assignee:document.getElementById('f-assignee').value.trim(),
+      labels,sprint:sprintId,epic:epicId,points,dueDate,created:Date.now()};
+    issues.unshift(issue); saveAll(); closeModal(); render();
+    toast('Created: '+issue.key);
+  }
+}
+
+function deleteIssue(id){
+  if(!id)return;
+  if(!confirm('Delete this issue?'))return;
+  issues=issues.filter(i=>i.id!==id);
+  saveAll(); closeDetail(); render(); toast('Issue deleted');
+}
+
+// ────────────────────────────────────────────────
+// SPRINT MANAGEMENT
+// ────────────────────────────────────────────────
+function openSprintModal(id){
+  editingSprintId=id||null;
+  const sp=id?sprints.find(s=>s.id===id):null;
+  document.getElementById('sm-title').textContent=id?'Edit Sprint':'Create Sprint';
+  document.getElementById('sm-save-btn').textContent=id?'Save':'Create';
+  document.getElementById('sm-name').value=sp?sp.name:'Sprint '+(sprints.length+1);
+  document.getElementById('sm-start').value=sp&&sp.start?sp.start:'';
+  document.getElementById('sm-end').value=sp&&sp.end?sp.end:'';
+  document.getElementById('sm-goal').value=sp&&sp.goal?sp.goal:'';
+  document.getElementById('sprint-modal-overlay').classList.remove('hidden');
+  setTimeout(()=>document.getElementById('sm-name').focus(),50);
+}
+function closeSprintModal(){ document.getElementById('sprint-modal-overlay').classList.add('hidden'); }
+
+function saveSprint(){
+  const name=document.getElementById('sm-name').value.trim(); if(!name)return;
+  const start=document.getElementById('sm-start').value;
+  const end=document.getElementById('sm-end').value;
+  const goal=document.getElementById('sm-goal').value.trim();
+  if(editingSprintId){
+    const sp=sprints.find(s=>s.id===editingSprintId); if(!sp)return;
+    Object.assign(sp,{name,start,end,goal});
+  } else {
+    sprints.push({id:'s'+Date.now(),name,start,end,goal,status:'planned'});
+  }
+  saveAll(); closeSprintModal(); render(); toast(editingSprintId?'Sprint updated':'Sprint created');
+}
+
+function startSprint(id){
+  const active=activeSprint();
+  if(active&&active.id!==id){if(!confirm(`Complete "${active.name}" first, or start "${sprints.find(s=>s.id===id)?.name}" anyway?`))return;}
+  const sp=sprints.find(s=>s.id===id); if(!sp)return;
+  sprints.forEach(s=>{if(s.status==='active')s.status='planned';});
+  sp.status='active'; saveAll(); render(); toast(sp.name+' started');
+}
+
+function completeSprint(id){
+  const sp=id?sprints.find(s=>s.id===id):activeSprint(); if(!sp)return;
+  if(!confirm(`Complete "${sp.name}"? Incomplete issues will move to Backlog.`))return;
+  // Move incomplete issues to backlog
+  issues.forEach(i=>{
+    if(i.sprint===sp.id&&i.status!=='done'){i.status='backlog';i.sprint=null;}
+  });
+  sp.status='completed'; saveAll(); render(); toast(sp.name+' completed');
+}
+
+// ────────────────────────────────────────────────
+// EPIC
+// ────────────────────────────────────────────────
+function createEpicPrompt(){
+  const title=prompt('Epic name:','');
+  if(!title)return;
+  const color=EPIC_COLORS[epics.length%EPIC_COLORS.length];
+  epics.push({id:'e'+Date.now(),title,color});
+  saveAll(); renderBacklog();
+}
+
+// ────────────────────────────────────────────────
+// CONTEXT MENU
+// ────────────────────────────────────────────────
+function showCtxMenu(e, issue){
+  const menu=document.getElementById('ctx-menu');
+  menu.innerHTML='';
+  menu.style.display='block';
+  menu.style.left=e.pageX+'px';
+  menu.style.top=e.pageY+'px';
+
+  const addItem=(label,fn)=>{
+    const item=mk('div','ctx-item');
+    item.textContent=label;
+    item.onclick=()=>{closeCtxMenu();fn();};
+    menu.appendChild(item);
+  };
+  const addSep=()=>{const s=mk('div','ctx-sep');menu.appendChild(s);};
+
+  addItem('Open issue',()=>openDetail(issue.id));
+  addItem('Edit',()=>openEdit(issue.id));
+  addSep();
+  COLS.forEach(col=>{
+    if(col.id!==issue.status)
+      addItem(`Move → ${col.label}`,()=>{issue.status=col.id;saveAll();render();toast(`Moved to ${col.label}`);});
+  });
+  addSep();
+  sprints.forEach(sp=>{
+    if(sp.id!==issue.sprint)
+      addItem(`Assign to ${sp.name}`,()=>{issue.sprint=sp.id;saveAll();render();toast(`Assigned to ${sp.name}`);});
+  });
+  if(issue.sprint){addItem('Remove from sprint',()=>{issue.sprint=null;issue.status='backlog';saveAll();render();toast('Moved to Backlog');});}
+  addSep();
+  addItem('Delete',()=>deleteIssue(issue.id));
+}
+function closeCtxMenu(){ document.getElementById('ctx-menu').style.display='none'; }
+document.addEventListener('click',()=>closeCtxMenu());
+document.addEventListener('keydown',e=>{ if(e.key==='Escape')closeCtxMenu(); });
+
+// ────────────────────────────────────────────────
+// QUICK FILTERS
+// ────────────────────────────────────────────────
+function toggleQf(btn){
+  const key=btn.dataset.qf;
+  if(activeQf.has(key)){activeQf.delete(key);btn.classList.remove('active');}
+  else{activeQf.add(key);btn.classList.add('active');}
+  render();
+}
+
+function clearJql(){
+  document.getElementById('jql-input').value='';
+  document.getElementById('jql-input').classList.remove('error');
+  document.getElementById('jql-err').textContent='';
+  jqlFilter='';
+  render();
+}
+
+// ────────────────────────────────────────────────
+// CALENDAR
+// ────────────────────────────────────────────────
+let calYear  = new Date().getFullYear();
+let calMonth = new Date().getMonth(); // 0-based
+
+function calNav(dir){ calMonth+=dir; if(calMonth>11){calMonth=0;calYear++;} if(calMonth<0){calMonth=11;calYear--;} renderCalendar(); }
+function calToday(){ calYear=new Date().getFullYear(); calMonth=new Date().getMonth(); renderCalendar(); }
+
+function renderCalendar(){
+  const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  document.getElementById('cal-month-label').textContent=`${MONTHS[calMonth]} ${calYear}`;
+
+  const wrap=document.getElementById('cal-grid-wrap');
+  wrap.innerHTML='';
+
+  const grid=mk('div','cal-grid');
+
+  // Day-of-week headers
+  DAYS.forEach(d=>{ const dh=mk('div','cal-dow'); dh.textContent=d; grid.appendChild(dh); });
+
+  const firstDay=new Date(calYear,calMonth,1).getDay();
+  const daysInMonth=new Date(calYear,calMonth+1,0).getDate();
+  const daysInPrev=new Date(calYear,calMonth,0).getDate();
+  const todayStr=new Date().toISOString().slice(0,10);
+
+  // Build map: dateStr -> issues
+  const byDate={};
+  issues.forEach(i=>{ if(i.dueDate)(byDate[i.dueDate]=byDate[i.dueDate]||[]).push(i); });
+
+  let totalCells=firstDay+daysInMonth;
+  if(totalCells%7!==0) totalCells+=7-(totalCells%7);
+
+  for(let c=0;c<totalCells;c++){
+    const cell=mk('div','cal-day');
+    let dateStr;
+
+    if(c<firstDay){
+      const d=daysInPrev-firstDay+c+1;
+      dateStr=`${calYear}-${String(calMonth===0?12:calMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      cell.classList.add('other-month');
+      const num=mk('div','cal-day-num'); num.textContent=d; cell.appendChild(num);
+    } else {
+      const d=c-firstDay+1;
+      const m=String(calMonth+1).padStart(2,'0');
+      dateStr=`${calYear}-${m}-${String(d).padStart(2,'0')}`;
+      if(dateStr===todayStr) cell.classList.add('today');
+      const num=mk('div','cal-day-num'); num.textContent=d;
+      num.onclick=()=>openCreateWithDate(dateStr);
+      cell.appendChild(num);
+    }
+
+    const dayIssues=byDate[dateStr]||[];
+    const MAX_SHOW=3;
+    dayIssues.slice(0,MAX_SHOW).forEach(issue=>{
+      const chip=mk('div',`cal-chip chip-${issue.priority}${issue.status==='done'?' done-chip':''}`);
+      chip.title=issue.title;
+      chip.innerHTML=`<span>${TYPE_ICONS[issue.type]||'◻'}</span>${esc(issue.title)}`;
+      chip.onclick=(e)=>{e.stopPropagation();openDetail(issue.id);};
+      cell.appendChild(chip);
+    });
+    if(dayIssues.length>MAX_SHOW){
+      const more=mk('div','cal-overflow');
+      more.textContent=`+${dayIssues.length-MAX_SHOW} more`;
+      more.onclick=(e)=>{e.stopPropagation();showDayPopover(e,dateStr,dayIssues);};
+      cell.appendChild(more);
+    }
+
+    grid.appendChild(cell);
+  }
+  wrap.appendChild(grid);
+}
+
+function openCreateWithDate(dateStr){
+  openCreate();
+  document.getElementById('f-due').value=dateStr;
+}
+
+function showDayPopover(e, dateStr, dayIssues){
+  closeCtxMenu();
+  const menu=document.getElementById('ctx-menu');
+  menu.innerHTML=`<div style="padding:6px 14px 4px;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase">${dateStr}</div>`;
+  dayIssues.forEach(issue=>{
+    const item=mk('div','ctx-item');
+    item.innerHTML=`${PRI_ICONS[issue.priority]} ${esc(issue.title)}`;
+    item.onclick=()=>{closeCtxMenu();openDetail(issue.id);};
+    menu.appendChild(item);
+  });
+  menu.style.display='block';
+  menu.style.left=Math.min(e.pageX, window.innerWidth-180)+'px';
+  menu.style.top=e.pageY+'px';
+}
+
+// ────────────────────────────────────────────────
+// SETTINGS
+// ────────────────────────────────────────────────
+function openSettings(){
+  document.getElementById('s-name').value=settings.name;
+  document.getElementById('s-key').value=settings.key;
+  document.getElementById('s-me').value=settings.me||'';
+  document.getElementById('settings-overlay').classList.remove('hidden');
+}
+function closeSettings(){ document.getElementById('settings-overlay').classList.add('hidden'); }
+function saveSettings(){
+  settings.name=document.getElementById('s-name').value.trim()||settings.name;
+  const nk=document.getElementById('s-key').value.trim().toUpperCase();
+  if(nk&&nk!==settings.key){settings.key=nk;settings.counter=issues.length+1;}
+  settings.me=document.getElementById('s-me').value.trim();
+  saveAll(); closeSettings(); render(); toast('Settings saved');
+}
+function clearAllData(){
+  if(!confirm('Delete ALL issues and sprints?'))return;
+  issues=[]; sprints=[]; epics=[];
+  saveAll(); closeSettings(); render(); toast('Data cleared');
+}
+
+// ────────────────────────────────────────────────
+// UTILS
+// ────────────────────────────────────────────────
+function mk(tag,cls){ const el=document.createElement(tag); if(cls)el.className=cls; return el; }
+function esc(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+let toastTmr;
+function toast(msg){ const el=document.getElementById('toast'); el.textContent=msg; el.classList.add('show'); clearTimeout(toastTmr); toastTmr=setTimeout(()=>el.classList.remove('show'),2400); }
+
+// ────────────────────────────────────────────────
+// KEYBOARD
+// ────────────────────────────────────────────────
+document.addEventListener('keydown',e=>{
+  if(['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return;
+  if(e.key==='c')openCreate();
+  if(e.key==='Escape'){closeDetail();}
+  if(e.key==='b')switchView('backlog',document.querySelector('[data-view=backlog]'));
+  if(e.key==='g')switchView('board',document.querySelector('[data-view=board]'));
+});
+document.getElementById('jql-input').addEventListener('keydown',e=>{
+  if(e.key==='Enter'){jqlFilter=e.target.value;render();}
+});
+document.getElementById('modal').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.tagName!=='TEXTAREA'){e.preventDefault();saveIssue();}
+});
+
+// ────────────────────────────────────────────────
+// INIT
+// ────────────────────────────────────────────────
+// Board view is default
+document.getElementById('board-view').style.display='flex';
+document.getElementById('backlog-view').style.display='none';
+document.getElementById('calendar-view').style.display='none';
+render();
+</script>
+</body>
+</html>
