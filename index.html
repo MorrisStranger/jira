@@ -482,8 +482,16 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .cal-chip.done-chip     { opacity: .5; text-decoration: line-through; }
 .cal-overflow { font-size: 11px; color: var(--accent); cursor: pointer; padding: 1px 4px; }
 </style>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-database-compat.js"></script>
 </head>
 <body>
+
+<!-- Loading screen -->
+<div id="app-loading" style="position:fixed;inset:0;background:#f4f5f7;display:flex;align-items:center;justify-content:center;z-index:999;flex-direction:column;gap:12px">
+  <svg width="36" height="36" viewBox="0 0 24 24" fill="#0052cc"><path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm-1.5 14.5v-5l-3 3-1.5-1.5 4.5-4.5 4.5 4.5-1.5 1.5-3-3v5h-1.5z"/></svg>
+  <span style="font-size:14px;color:#6b778c;font-family:-apple-system,sans-serif">Loading…</span>
+</div>
 
 <!-- Sidebar mobile backdrop -->
 <div class="sidebar-backdrop" id="sidebar-backdrop" onclick="closeMobSidebar()"></div>
@@ -800,50 +808,44 @@ const TYPE_ICONS  = {task:'◻',story:'⬡',bug:'🐛',epic:'⚡',subtask:'⤷'}
 const EPIC_COLORS = ['ec0','ec1','ec2','ec3','ec4','ec5'];
 
 // ────────────────────────────────────────────────
+// FIREBASE
+// ────────────────────────────────────────────────
+const firebaseConfig = {
+  apiKey: "AIzaSyBCyRue0m0Tp0bAFQ-5Px63SLA86nlJTM8",
+  authDomain: "jira-845a1.firebaseapp.com",
+  databaseURL: "https://jira-845a1-default-rtdb.firebaseio.com",
+  projectId: "jira-845a1",
+  storageBucket: "jira-845a1.firebasestorage.app",
+  messagingSenderId: "157176668150",
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// ────────────────────────────────────────────────
 // STATE
 // ────────────────────────────────────────────────
-function load(k,d){ try{return JSON.parse(localStorage.getItem(k))??d;}catch{return d;} }
-function save(k,v){ localStorage.setItem(k,JSON.stringify(v)); }
+let issues   = [];
+let sprints  = [];
+let settings = {name:'My Project',key:'PROJ',counter:1,me:''};
+let epics    = [];
 
-let issues   = load('ji2_issues',   sampleIssues());
-let sprints  = load('ji2_sprints',  sampleSprints());
-let settings = load('ji2_settings', {name:'My Project',key:'PROJ',counter:7,me:''});
 let activeView = 'board';
 let jqlFilter  = '';
 let activeQf   = new Set();
-let epicFilter = null;   // for backlog epic panel
+let epicFilter = null;
 let currentIssueId = null;
 let editingId = null;
 let editingSprintId = null;
 let dragId = null;
 let swCollapsed = {};
 
-function sampleSprints(){
-  const now = Date.now();
-  const d = (n)=>new Date(now+n*86400000).toISOString().slice(0,10);
-  return [
-    {id:'s1',name:'Sprint 1',start:d(-14),end:d(0),goal:'Ship auth & search',status:'active'},
-    {id:'s2',name:'Sprint 2',start:d(1),end:d(14),goal:'Dashboard improvements',status:'planned'},
-  ];
+function saveAll(){
+  db.ref('/data').set({ issues, sprints, settings, epics });
 }
-function sampleIssues(){
-  const d=(n)=>new Date(Date.now()+n*864e5).toISOString().slice(0,10);
-  return [
-    {id:'i1',key:'PROJ-1',title:'Setup CI/CD pipeline',desc:'Configure GitHub Actions.',type:'task',priority:'high',status:'inprogress',assignee:'alice',labels:['devops'],sprint:'s1',epic:null,points:5,dueDate:d(3),created:Date.now()-864e5*5},
-    {id:'i2',key:'PROJ-2',title:'Fix login redirect bug',desc:'After logout, users land on broken page.',type:'bug',priority:'critical',status:'todo',assignee:'bob',labels:['auth'],sprint:'s1',epic:null,points:3,dueDate:d(1),created:Date.now()-864e5*3},
-    {id:'i3',key:'PROJ-3',title:'Add dark mode',desc:'',type:'story',priority:'medium',status:'backlog',assignee:'',labels:['ui'],sprint:'s2',epic:null,points:8,dueDate:d(10),created:Date.now()-864e5*2},
-    {id:'i4',key:'PROJ-4',title:'Improve search performance',desc:'Elasticsearch migration.',type:'task',priority:'high',status:'review',assignee:'alice',labels:['perf'],sprint:'s1',epic:null,points:13,dueDate:d(5),created:Date.now()-864e5*1},
-    {id:'i5',key:'PROJ-5',title:'Write onboarding docs',desc:'',type:'task',priority:'low',status:'done',assignee:'charlie',labels:['docs'],sprint:'s1',epic:null,points:2,dueDate:d(-1),created:Date.now()-864e5*7},
-    {id:'i6',key:'PROJ-6',title:'User profile page',desc:'Edit name, avatar, notifications.',type:'story',priority:'medium',status:'todo',assignee:'bob',labels:['ui'],sprint:'s2',epic:null,points:5,dueDate:d(7),created:Date.now()-864e5*1},
-  ];
-}
-// Static epics
-let epics = load('ji2_epics', []);
-function saveAll(){ save('ji2_issues',issues); save('ji2_sprints',sprints); save('ji2_settings',settings); save('ji2_epics',epics); }
 
 function nextKey(){
   const k=`${settings.key}-${settings.counter}`;
-  settings.counter++; save('ji2_settings',settings); return k;
+  settings.counter++; return k;
 }
 function activeSprint(){ return sprints.find(s=>s.status==='active')||null; }
 
@@ -1656,7 +1658,20 @@ document.getElementById('modal').addEventListener('keydown',e=>{
 document.getElementById('board-view').style.display='flex';
 document.getElementById('backlog-view').style.display='none';
 document.getElementById('calendar-view').style.display='none';
-render();
+
+// Load from Firebase then render
+db.ref('/data').once('value', snapshot => {
+  const data = snapshot.val() || {};
+  issues   = data.issues   || [];
+  sprints  = data.sprints  || [];
+  settings = data.settings || {name:'My Project',key:'PROJ',counter:1,me:''};
+  epics    = data.epics    || [];
+  document.getElementById('app-loading').style.display = 'none';
+  render();
+}, err => {
+  document.getElementById('app-loading').innerHTML =
+    `<span style="color:#de350b;font-family:-apple-system,sans-serif;padding:20px;text-align:center">Failed to connect to database.<br><small>${err.message}</small></span>`;
+});
 </script>
 </body>
 </html>
