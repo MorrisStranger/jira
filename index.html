@@ -482,8 +482,6 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .cal-chip.done-chip     { opacity: .5; text-decoration: line-through; }
 .cal-overflow { font-size: 11px; color: var(--accent); cursor: pointer; padding: 1px 4px; }
 </style>
-<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-database-compat.js"></script>
 </head>
 <body>
 
@@ -808,18 +806,9 @@ const TYPE_ICONS  = {task:'◻',story:'⬡',bug:'🐛',epic:'⚡',subtask:'⤷'}
 const EPIC_COLORS = ['ec0','ec1','ec2','ec3','ec4','ec5'];
 
 // ────────────────────────────────────────────────
-// FIREBASE
+// FIREBASE REST
 // ────────────────────────────────────────────────
-const firebaseConfig = {
-  apiKey: "AIzaSyBCyRue0m0Tp0bAFQ-5Px63SLA86nlJTM8",
-  authDomain: "jira-845a1.firebaseapp.com",
-  databaseURL: "https://jira-845a1-default-rtdb.firebaseio.com",
-  projectId: "jira-845a1",
-  storageBucket: "jira-845a1.firebasestorage.app",
-  messagingSenderId: "157176668150",
-};
-firebase.initializeApp(firebaseConfig);
-const db = firebase.database();
+const DB = 'https://jira-845a1-default-rtdb.firebaseio.com/data.json';
 
 // ────────────────────────────────────────────────
 // STATE
@@ -840,7 +829,8 @@ let dragId = null;
 let swCollapsed = {};
 
 function saveAll(){
-  db.ref('/data').set({ issues, sprints, settings, epics });
+  fetch(DB, {method:'PUT', headers:{'Content-Type':'application/json'},
+             body: JSON.stringify({issues, sprints, settings, epics})});
 }
 
 function nextKey(){
@@ -1659,19 +1649,26 @@ document.getElementById('board-view').style.display='flex';
 document.getElementById('backlog-view').style.display='none';
 document.getElementById('calendar-view').style.display='none';
 
-// Load from Firebase then render
-db.ref('/data').once('value', snapshot => {
-  const data = snapshot.val() || {};
-  issues   = data.issues   || [];
-  sprints  = data.sprints  || [];
-  settings = data.settings || {name:'My Project',key:'PROJ',counter:1,me:''};
-  epics    = data.epics    || [];
-  document.getElementById('app-loading').style.display = 'none';
-  render();
-}, err => {
-  document.getElementById('app-loading').innerHTML =
-    `<span style="color:#de350b;font-family:-apple-system,sans-serif;padding:20px;text-align:center">Failed to connect to database.<br><small>${err.message}</small></span>`;
-});
+// Load from Firebase REST then render
+fetch(DB)
+  .then(r => { if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+  .then(data => {
+    if(data){
+      issues   = data.issues   || [];
+      sprints  = data.sprints  || [];
+      settings = data.settings || {name:'My Project',key:'PROJ',counter:1,me:''};
+      epics    = data.epics    || [];
+    }
+    document.getElementById('app-loading').style.display = 'none';
+    render();
+  })
+  .catch(err => {
+    document.getElementById('app-loading').innerHTML =
+      `<span style="color:#de350b;font-family:-apple-system,sans-serif;padding:20px;text-align:center">
+        Failed to connect to database.<br><small>${err.message}</small><br><br>
+        <small>Check Firebase rules are published and database exists.</small>
+      </span>`;
+  });
 </script>
 </body>
 </html>
